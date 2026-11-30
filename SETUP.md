@@ -60,7 +60,7 @@ below apply. A file named with `-c` must exist.
   memory at startup. Default `static`. Ignored by a binary built with the
   `embed` tag.
 * `download-proxy` — Outbound proxy used when fetching media from DeviantArt's
-  CDN. Leave empty (`""`) unless you actually run a proxy: if this points at
+  CDN. Leave empty (`""`) unless you run a proxy: if this points at
   something that isn't listening, every image 502s while pages still render,
   because only media fetches go through it. Inside a container `127.0.0.1` is
   the container itself, so a host-side proxy must be addressed by service name
@@ -74,7 +74,7 @@ below apply. A file named with `-c` must exist.
   listings: search, daily deviations, galleries and favourites. Default false.
 * `theme` — Palette for the interface. `auto` (default) serves the dark theme
   and lets a visitor whose system asks for light get the light one, through
-  `prefers-color-scheme` — no cookie, no query string, no JavaScript. `dark` or
+  `prefers-color-scheme`, without a cookie, query string or JavaScript. `dark` or
   `light` pins one for everybody. An unrecognised value stops startup rather
   than quietly falling back.
 * `language` — Interface language. `auto` (default) reads the browser's own
@@ -109,7 +109,7 @@ delay; the index, daily deviations and posts stay crawlable.
 
 # Setting up reverse proxy
 
-Pretty much business as usual, except for the [`X-Forwarded-Proto`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-Proto) header setting.
+A standard setup, except for the [`X-Forwarded-Proto`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Forwarded-Proto) header setting.
 
 Nginx example configuration:
 ```apache

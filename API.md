@@ -3,7 +3,7 @@
 JSON endpoints under `/api`. Read-only, no authentication, no state.
 
 Every response is `application/json`. Errors are `{"error":"..."}` with a real
-HTTP status — 400 for a bad request, 403 when the instance forbids the content,
+HTTP status: 400 for a bad request, 403 when the instance forbids the content,
 404 for an unknown endpoint or deviation, 502 when DeviantArt fails.
 
 An instance's settings apply here exactly as they do to the pages. `hide-ai`
@@ -67,6 +67,6 @@ and a reader following a direct link to one still gets it.
 
 ## GET /api/random
 
-A random artwork's media — the image itself, not JSON. The pick is made
+A random artwork's media (the image itself, not JSON). The pick is made
 among the current daily deviations, which the instance already caches, so
 the call costs no extra upstream request. Honours `nsfw` and `hide-ai`.
