@@ -23,4 +23,11 @@ COPY --from=build /etc/minimal-group /etc/group
 
 USER skunkyart
 
+# Exec form: the image is scratch, so there is no shell for a HEALTHCHECK
+# command to run through; the binary checks itself, GETting its own
+# /api/instance on loopback and exiting non-zero on anything but a 200.
+# --start-period covers the DeviantArt CSRF bootstrap that runs before the
+# listener opens, so a slow or banned upstream does not flap the status.
+HEALTHCHECK --interval=60s --timeout=5s --retries=3 --start-period=30s CMD ["/skunkyart", "--healthcheck"]
+
 ENTRYPOINT ["/skunkyart"]

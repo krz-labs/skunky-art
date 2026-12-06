@@ -11,12 +11,15 @@ import (
 
 // ExecuteCommandLineArguments parses argv, applying the flags that override
 // config and running one-shot commands such as --help and --add-instance. Some
-// of those commands exit the process rather than return.
+// of those commands exit the process rather than return; --healthcheck only
+// marks the self-check, which MaybeRunHealthcheck runs once the config is
+// loaded.
 func ExecuteCommandLineArguments() {
 	var helpmsg = `SkunkyArt v{{.Version}} [{{.Description}}]
 Usage:
 	- [-c|--config] 	| path to config
 	- [-a|--add-instance]	| generates 'instances.json' and 'INSTANCES.md' files with ur instance
+	- [--healthcheck]	| GETs this instance's own /api/instance on loopback, exits 0 on a 200 (the image's HEALTHCHECK)
 	- [-h|--help]		| returns this message
 Example:
 	./skunkyart -c config.json
@@ -44,6 +47,8 @@ Copyright lost+skunk and zerolabs, X11. https://github.com/krz-labs/skunky-art/r
 			exit(buf.String(), 0)
 		case "-a", "--add-instance":
 			addInstance()
+		case "--healthcheck":
+			healthcheckMode = true
 		}
 	}
 }
