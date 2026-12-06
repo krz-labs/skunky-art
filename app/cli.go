@@ -23,7 +23,7 @@ Usage:
 	- [-h|--help]		| returns this message
 Example:
 	./skunkyart -c config.json
-Copyright lost+skunk and zerolabs, X11. https://github.com/krz-labs/skunky-art/releases`
+Copyright krz-labs, X11. https://github.com/krz-labs/skunky-art/releases`
 
 	a := os.Args[1:]
 	for n, x := range a {
