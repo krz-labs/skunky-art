@@ -23,6 +23,12 @@ func main() {
 
 	app.ExecuteCommandLineArguments()
 	app.ExecuteConfig()
+
+	// The --healthcheck self-check reads listen and uri from the config, so it
+	// runs after ExecuteConfig, and before anything that talks to DeviantArt,
+	// so an upstream block can never mark the container unhealthy.
+	app.MaybeRunHealthcheck()
+
 	static.CopyTemplatesToMemory()
 
 	// After the copy, not before: the catalogues are assets, and ExecuteConfig
