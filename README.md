@@ -9,7 +9,7 @@ The upstream project has not been updated in over a year, has open bugs, and
 its listed instances are no longer reachable.
 
 If you find it useful, you can support the project through
-[GitHub Sponsors](https://github.com/sponsors/ccleberg).
+[GitHub Sponsors](https://github.com/sponsors/krz-labs).
 
 ## Contents
 
