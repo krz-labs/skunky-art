@@ -4,8 +4,6 @@ import (
 	"skunkyart/app"
 	"skunkyart/static"
 	"time"
-
-	"github.com/krz-labs/devianter"
 )
 
 // version is the release this binary was built from. The release workflow links
@@ -48,13 +46,14 @@ func main() {
 	// The first session bootstrap runs before the listener opens: requests
 	// that arrive before it finishes go to DeviantArt without a token and
 	// fail, which showed up as 502s for the first seconds after a restart.
-	if err := devianter.UpdateCSRF(); err != nil {
+	// It covers every configured account plus the guest fallback.
+	if err := app.RefreshAccountSessions(); err != nil {
 		println(err.Error())
 	}
 	go func() {
 		for {
 			time.Sleep(12 * time.Hour)
-			if err := devianter.UpdateCSRF(); err != nil {
+			if err := app.RefreshAccountSessions(); err != nil {
 				println(err.Error())
 			}
 		}

@@ -3,6 +3,8 @@ package app
 import (
 	"bytes"
 	"container/list"
+	"crypto/sha1" //nolint:gosec // G505: SHA-1 is a cache-key hash here, not a security primitive
+	"encoding/hex"
 	"io"
 	"net/http"
 	"strings"
@@ -81,13 +83,21 @@ func cacheable(req *http.Request) bool {
 }
 
 // cacheKey is the URL without csrf_token, which changes every twelve hours
-// and would otherwise empty the cache on each refresh.
+// and would otherwise empty the cache on each refresh, plus a fingerprint of
+// the session cookie: an account and a guest can be shown different pages for
+// the same URL (unblurred mature media), so neither's response should be
+// served as the other's.
 func cacheKey(req *http.Request) string {
 	u := *req.URL
 	q := u.Query()
 	q.Del("csrf_token")
 	u.RawQuery = q.Encode()
-	return u.String()
+	key := u.String()
+	if cookie := req.Header.Get("Cookie"); cookie != "" {
+		sum := sha1.Sum([]byte(cookie)) //nolint:gosec // G505: SHA-1 is a cache-key hash here, not a security primitive
+		key += "\x00" + hex.EncodeToString(sum[:])
+	}
+	return key
 }
 
 // transport returns a RoundTripper that answers from this cache and sends

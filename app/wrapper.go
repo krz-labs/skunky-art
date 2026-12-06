@@ -14,19 +14,52 @@ import (
 	"golang.org/x/net/html"
 )
 
-// devianter calls behind variables so tests can count and script them.
+// devianter calls behind variables so tests can count and script them. Each
+// runs through the account pool: on the next configured account in rotation,
+// or the guest session when there are none.
 var (
-	fetchDeviation = devianter.GetDeviation
-	fetchComments  = devianter.GetComments
-	fetchProfile   = func(name string) (devianter.GRuser, devianter.Error, error) {
-		g := devianter.Group{Name: name}
-		return g.Get()
+	fetchDeviation = func(id, user string) (devianter.Post, devianter.Error) {
+		return poolCall(accounts, func(c daClient) (devianter.Post, devianter.Error) {
+			return c.GetDeviation(id, user)
+		})
 	}
-	fetchGallery = func(g devianter.Group, page, folderid int) (devianter.Group, devianter.Error, error) {
-		return g.Gallery(page, folderid)
+	fetchComments = func(postid, cursor string, page, typ int) (devianter.Comments, devianter.Error) {
+		return poolCall(accounts, func(c daClient) (devianter.Comments, devianter.Error) {
+			return c.GetComments(postid, cursor, page, typ)
+		})
 	}
-	fetchFavourites = func(g devianter.Group, page int, all bool, folderid int) (devianter.Group, devianter.Error) {
-		return g.Favourites(page, all, folderid)
+	fetchProfile = func(name string) (g devianter.GRuser, daErr devianter.Error, err error) {
+		g, daErr = poolCall(accounts, func(c daClient) (devianter.GRuser, devianter.Error) {
+			var e error
+			g, daErr, e = c.Group(name).Get()
+			err = e
+			return g, daErr
+		})
+		return
+	}
+	fetchGallery = func(g devianter.Group, page, folderid int) (out devianter.Group, daErr devianter.Error, err error) {
+		out, daErr = poolCall(accounts, func(c daClient) (devianter.Group, devianter.Error) {
+			var e error
+			out, daErr, e = c.Group(g.Name).Gallery(page, folderid)
+			err = e
+			return out, daErr
+		})
+		return
+	}
+	fetchFavourites = func(g devianter.Group, page int, all bool, folderid int) (out devianter.Group, daErr devianter.Error) {
+		out, daErr = poolCall(accounts, func(c daClient) (devianter.Group, devianter.Error) {
+			return c.Group(g.Name).Favourites(page, all, folderid)
+		})
+		return
+	}
+	fetchSearch = func(query string, page int, scope rune, user ...string) (ss devianter.Search, daErr devianter.Error, err error) {
+		ss, daErr = poolCall(accounts, func(c daClient) (devianter.Search, devianter.Error) {
+			var e error
+			ss, daErr, e = c.PerformSearch(query, page, scope, user...)
+			err = e
+			return ss, daErr
+		})
+		return
 	}
 )
 
@@ -358,7 +391,7 @@ func (s skunkyart) Deviation(author, postname string) {
 
 // DD renders the Daily Deviations page, including each themed strip.
 func (s skunkyart) DD() {
-	dd, err := devianter.GetDailyDeviations(s.Page)
+	dd, err := fetchDailyDeviations(s.Page)
 	if err.RAW != nil {
 		s.Error(err)
 		return
@@ -398,9 +431,9 @@ func (s skunkyart) Search() {
 	ss := &s.Templates.Search
 	switch s.Type {
 	case 'a', 't':
-		ss.Content, daError, err = devianter.PerformSearch(s.Query, s.Page, s.Type)
+		ss.Content, daError, err = fetchSearch(s.Query, s.Page, s.Type)
 	case 'g', 'f':
-		ss.Content, daError, err = devianter.PerformSearch(s.Query, s.Page, s.Type, s.Args.Get("usr"))
+		ss.Content, daError, err = fetchSearch(s.Query, s.Page, s.Type, s.Args.Get("usr"))
 	case 'r': // scraper, since DeviantArt withholds the guest API for group search
 		dwnld := Download(groupSearchURL(s.Query, s.Page))
 		if usernames := groupSearchUsernames(dwnld.Body); len(usernames) != 0 {
