@@ -95,14 +95,14 @@ func (a API) Search() {
 	)
 	switch kind {
 	case 'a', 't':
-		result, daError, err = devianter.PerformSearch(s.Query, s.Page, kind)
+		result, daError, err = fetchSearch(s.Query, s.Page, kind)
 	case 'g', 'f':
 		usr := s.Args.Get("usr")
 		if usr == "" {
 			a.Error("type "+string(kind)+" requires the usr parameter", 400)
 			return
 		}
-		result, daError, err = devianter.PerformSearch(s.Query, s.Page, kind, usr)
+		result, daError, err = fetchSearch(s.Query, s.Page, kind, usr)
 	default:
 		a.Error("unsupported type: "+string(kind), 400)
 		return
@@ -153,7 +153,7 @@ func (a API) Post(author, postname string) {
 		return
 	}
 
-	post, daError := devianter.GetDeviation(idSearch[len(idSearch)-1], author)
+	post, daError := fetchDeviation(idSearch[len(idSearch)-1], author)
 	if daError.RAW != nil {
 		a.Error("deviantart returned an error", 502)
 		return

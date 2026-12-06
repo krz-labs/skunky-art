@@ -67,9 +67,13 @@ func (a API) sendMedia(d *devianter.Deviation) {
 	a.main.downloadAndSendMedia(subdomain, path, token)
 }
 
-// fetchDailyDeviations is devianter.GetDailyDeviations behind a variable so
-// tests can script it.
-var fetchDailyDeviations = devianter.GetDailyDeviations
+// fetchDailyDeviations is devianter's daily deviations behind a variable so
+// tests can script it; it runs through the account pool.
+var fetchDailyDeviations = func(page int) (devianter.DailyDeviations, devianter.Error) {
+	return poolCall(accounts, func(c daClient) (devianter.DailyDeviations, devianter.Error) {
+		return c.GetDailyDeviations(page)
+	})
+}
 
 // Random responds with a random artwork's media, picked from the current daily
 // deviations. That page is one upstream call the API cache answers for its

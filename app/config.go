@@ -46,6 +46,17 @@ type upstreamConfig struct {
 	MaxConcurrent int `json:"max-concurrent"`
 }
 
+// accountConfig is one DeviantArt account in the instance's pool. Cookie is the
+// session cookie string copied from a logged-in browser ("auth=...;
+// auth_secure=..."), not a password: DeviantArt's web login may demand a
+// CAPTCHA, so the account logs in through a real browser once and the instance
+// reuses the cookie. The cookie is a bearer credential — anyone holding it can
+// act as the account — so the config file should be readable only by the user
+// the instance runs as.
+type accountConfig struct {
+	Cookie string `json:"cookie"`
+}
+
 type config struct {
 	cfg           string
 	Listen        string          `json:"listen"`
@@ -54,6 +65,7 @@ type config struct {
 	APICache      apiCacheConfig  `json:"api-cache"`
 	RateLimit     rateLimitConfig `json:"rate-limit"`
 	Upstream      upstreamConfig  `json:"upstream"`
+	Accounts      []accountConfig `json:"accounts"`
 	Proxy         bool            `json:"proxy"`
 	Nsfw          bool            `json:"nsfw"`
 	HideAI        bool            `json:"hide-ai"`
@@ -208,6 +220,9 @@ func ExecuteConfig() {
 
 	static.StaticPath = CFG.StaticPath
 	devianter.UserAgent = CFG.UserAgent
+
+	// After the config file is read: the pool is built from what it says.
+	initAccounts()
 }
 
 func readConfigFile() {
