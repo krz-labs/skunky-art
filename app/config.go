@@ -48,7 +48,7 @@ type upstreamConfig struct {
 
 // accountConfig is one DeviantArt account in the instance's pool. Cookie is the
 // session cookie string copied from a logged-in browser ("auth=...;
-// auth_secure=..."), not a password: DeviantArt's web login may demand a
+// auth_secure=...; userinfo=..."), not a password: DeviantArt's web login may demand a
 // CAPTCHA, so the account logs in through a real browser once and the instance
 // reuses the cookie. The cookie is a bearer credential — anyone holding it can
 // act as the account — so the config file should be readable only by the user
