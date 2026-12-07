@@ -15,6 +15,9 @@ type fakeClient struct {
 	calls   *[]string
 	err     devianter.Error
 	csrfErr error
+	guest   bool // UpdateCSRF got a guest session
+	// errAfterCSRF, if set, replaces err once UpdateCSRF has run.
+	errAfterCSRF *devianter.Error
 }
 
 func (f *fakeClient) record() devianter.Error {
@@ -22,7 +25,14 @@ func (f *fakeClient) record() devianter.Error {
 	return f.err
 }
 
-func (f *fakeClient) UpdateCSRF() error { return f.csrfErr }
+func (f *fakeClient) UpdateCSRF() error {
+	if f.csrfErr == nil && f.errAfterCSRF != nil {
+		f.err = *f.errAfterCSRF
+	}
+	return f.csrfErr
+}
+
+func (f *fakeClient) LoggedIn() (bool, bool) { return !f.guest, true }
 
 func (f *fakeClient) GetDeviation(id, user string) (devianter.Post, devianter.Error) {
 	return devianter.Post{}, f.record()
@@ -155,6 +165,54 @@ func TestPoolRefreshRevivesWorkingAccounts(t *testing.T) {
 	}
 }
 
+// An account whose cookie DeviantArt serves as a guest stays dead after a
+// refresh, so the pool does not answer as a guest while claiming an account.
+func TestPoolRefreshKeepsGuestSessionAccountDead(t *testing.T) {
+	var calls []string
+	p := testPool(&calls, &fakeClient{name: "A", calls: &calls, guest: true})
+
+	if err := p.refresh(); err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if !p.failed[0] {
+		t.Error("an account that is not logged in must be marked dead")
+	}
+}
+
+// invalid_request (a rejected cookie or CSRF token) is a session error: after
+// one retry on a fresh token fails, the account is marked dead and the guest
+// answers, instead of the error reaching every page.
+func TestPoolInvalidRequestFallsBackToGuest(t *testing.T) {
+	var calls []string
+	p := testPool(&calls, &fakeClient{name: "A", calls: &calls, err: devianter.Error{Reason: "invalid_request"}})
+
+	if _, daErr := poolCall(p, func(c daClient) (int, devianter.Error) { _, e := c.GetDeviation("1", "u"); return 0, e }); daErr.Reason != "" {
+		t.Fatalf("want the guest's success, got %v", daErr)
+	}
+	if want := []string{"A", "A", "guest"}; len(calls) != 3 || calls[0] != want[0] || calls[1] != want[1] || calls[2] != want[2] {
+		t.Fatalf("calls = %v, want %v", calls, want)
+	}
+	if !p.failed[0] {
+		t.Error("the account must be marked dead")
+	}
+}
+
+// An invalid_request caused by an expired token succeeds on the retry after a
+// CSRF refresh, and the account stays in rotation.
+func TestPoolInvalidRequestRetriesOnFreshToken(t *testing.T) {
+	var calls []string
+	ok := devianter.Error{}
+	a := &fakeClient{name: "A", calls: &calls, err: devianter.Error{Reason: "invalid_request"}, errAfterCSRF: &ok}
+	p := testPool(&calls, a)
+
+	if _, daErr := poolCall(p, func(c daClient) (int, devianter.Error) { _, e := c.GetDeviation("1", "u"); return 0, e }); daErr.Reason != "" {
+		t.Fatalf("want success after the retry, got %v", daErr)
+	}
+	if len(calls) != 2 || calls[1] != "A" || p.failed[0] {
+		t.Fatalf("calls = %v, failed = %v; want A retried and kept", calls, p.failed)
+	}
+}
+
 var errTest = errorString("csrf failed")
 
 type errorString string
@@ -164,6 +222,9 @@ func (e errorString) Error() string { return string(e) }
 func TestSessionError(t *testing.T) {
 	if !sessionError(devianter.Error{Reason: "request_failed"}) {
 		t.Error("request_failed is a session error")
+	}
+	if !sessionError(devianter.Error{Reason: "invalid_request"}) {
+		t.Error("invalid_request is a session error")
 	}
 	if sessionError(devianter.Error{Reason: "not_found"}) || sessionError(devianter.Error{}) {
 		t.Error("content errors and success are not session errors")

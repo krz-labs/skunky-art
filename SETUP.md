@@ -60,14 +60,20 @@ below apply. A file named with `-c` must exist.
   a guest cannot, such as unblurred mature media (the account needs mature
   browsing enabled on DeviantArt; combine with `nsfw: true` to display it).
   Each entry is a browser session cookie, not a password: log the account in
-  once through a real browser, copy the `auth` and `auth_secure` cookies from
-  deviantart.com, and paste them as one string, e.g.
-  `"accounts": [{"cookie": "auth=...; auth_secure=..."}]`. The cookie is a
-  bearer credential — anyone holding it can act as the account — so keep the
-  config file readable only by the user the instance runs as. Requests cycle
-  through the accounts; one that starts failing (banned, expired cookie) is
-  skipped until its session refreshes successfully, and with every account
-  dead the instance falls back to a guest session. The media CDN links need no
+  once through a real browser, copy the `auth`, `auth_secure` and `userinfo`
+  cookies from deviantart.com (all three from the same login; without
+  `userinfo` DeviantArt treats the session as a guest), and paste them as one
+  string, e.g.
+  `"accounts": [{"cookie": "auth=...; auth_secure=...; userinfo=..."}]`. The
+  cookies expire about a month after login and the instance cannot renew them,
+  so replace them before then. The cookie is a bearer credential — anyone
+  holding it can act as the account — so keep the config file readable only
+  by the user the instance runs as. Requests cycle through the accounts; one
+  that starts failing (banned, expired cookie) is skipped until its session
+  refreshes successfully, and with every account dead the instance falls back
+  to a guest session. An account that DeviantArt does not show as logged in at
+  startup or at a refresh is logged as `account N is not logged in` and
+  skipped. The media CDN links need no
   authentication, so `proxy: false` still serves mature images once the API
   call that produced the link succeeded. Default `[]`: browse anonymously.
 * `static-path` — Directory of templates, styles and catalogues, read into
