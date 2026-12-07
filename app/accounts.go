@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 
@@ -11,6 +12,7 @@ import (
 // so tests can script accounts without network access.
 type daClient interface {
 	UpdateCSRF() error
+	LoggedIn() (loggedIn, known bool)
 	GetDeviation(id, user string) (devianter.Post, devianter.Error)
 	GetComments(postid, cursor string, page, typ int) (devianter.Comments, devianter.Error)
 	GetDailyDeviations(page int) (devianter.DailyDeviations, devianter.Error)
@@ -58,16 +60,18 @@ func initAccounts() {
 	accounts = newAccountPool(cookies)
 }
 
-// sessionError reports whether a failed call is the session's fault — a WAF
-// block or a dead cookie, both of which devianter surfaces as request_failed —
-// rather than the content's (a missing deviation). Only the former rotates
-// accounts; a deviation absent for one account is absent for all.
+// sessionError reports whether a failed call is the session's fault rather than
+// the content's (a missing deviation): a WAF block, which devianter surfaces as
+// request_failed, or a rejected cookie or CSRF token, which DeviantArt reports
+// as invalid_request. Only the former rotates accounts; a deviation absent for
+// one account is absent for all.
 func sessionError(daErr devianter.Error) bool {
-	return daErr.Reason == "request_failed"
+	return daErr.Reason == "request_failed" || daErr.Reason == "invalid_request"
 }
 
 // poolCall runs fn on the next account of p in rotation. A session failure
-// marks that account dead and tries the next unfailed one; when every account
+// marks that account dead and tries the next unfailed one, except that an
+// invalid_request first gets one retry on a fresh CSRF token; when every account
 // is dead, or none is configured, the guest session answers, so a banned
 // account never takes the instance down. It is a function rather than a
 // method because go.mod targets Go 1.26, which has no generic methods.
@@ -91,6 +95,9 @@ func poolCall[T any](p *accountPool, fn func(daClient) (T, devianter.Error)) (T,
 			continue
 		}
 		out, daErr := fn(c)
+		if daErr.Reason == "invalid_request" && c.UpdateCSRF() == nil {
+			out, daErr = fn(c)
+		}
 		if daErr.Reason == "" || !sessionError(daErr) {
 			return out, daErr
 		}
@@ -103,8 +110,9 @@ func poolCall[T any](p *accountPool, fn func(daClient) (T, devianter.Error)) (T,
 
 // refresh re-scrapes the CSRF token of every account and of the guest session,
 // since tokens expire. An account whose refresh succeeds is marked working
-// again. It returns the first error, if any; one dead account does not stop the
-// others from refreshing.
+// again, unless DeviantArt served it as a guest (an incomplete or expired
+// cookie), which is logged and leaves it dead. It returns the first refresh
+// error, if any; one dead account does not stop the others from refreshing.
 func (p *accountPool) refresh() error {
 	p.mu.Lock()
 	authed := append([]daClient(nil), p.authed...)
@@ -119,8 +127,12 @@ func (p *accountPool) refresh() error {
 			}
 			continue
 		}
+		loggedIn, known := c.LoggedIn()
+		if known && !loggedIn {
+			println("account " + strconv.Itoa(i+1) + " is not logged in: its cookie is incomplete or expired")
+		}
 		p.mu.Lock()
-		p.failed[i] = false
+		p.failed[i] = known && !loggedIn
 		p.mu.Unlock()
 	}
 	if err := guest.UpdateCSRF(); err != nil && firstErr == nil {
