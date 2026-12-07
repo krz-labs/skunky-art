@@ -3,7 +3,7 @@ module skunkyart
 go 1.26.10
 
 require (
-	github.com/krz-labs/devianter v0.5.0
+	github.com/krz-labs/devianter v0.5.1
 	golang.org/x/net v0.63.0
 )
 
