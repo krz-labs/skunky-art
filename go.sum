@@ -1,5 +1,5 @@
-github.com/krz-labs/devianter v0.4.1-0.20261207182700-5ee41bb699f9 h1:c+oa0zQtg0uDEm/9uybwR5/UK9otBWPBYc5mXUuYUH0=
-github.com/krz-labs/devianter v0.4.1-0.20261207182700-5ee41bb699f9/go.mod h1:JKXH42AtaCjFBPk5jokNxyGrfU8U3VOud2q4lqTW2Og=
+github.com/krz-labs/devianter v0.5.0 h1:nvNQc9qIOACL+de01RzoWgIqAWfBOgzneBM5lKF6RT8=
+github.com/krz-labs/devianter v0.5.0/go.mod h1:JKXH42AtaCjFBPk5jokNxyGrfU8U3VOud2q4lqTW2Og=
 golang.org/x/net v0.63.0 h1:HCoTmNh9EpD1PpK8gBNFY4gcTY4N+KQEO8ylfIKqFJ0=
 golang.org/x/net v0.63.0/go.mod h1:15JLg3IX1bLjHK264EZQEbIpTiR/KVLuo9CTRWd0pig=
 golang.org/x/sync v0.25.0 h1:dJnifr0nMV8/SBnBvdo4eSGGnrc3O4FFx6IqvtLcmRs=
