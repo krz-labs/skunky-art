@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -184,6 +186,63 @@ func TestDownloadAndSendMediaRejectsForgedSubdomain(t *testing.T) {
 
 	if w.Code != 400 {
 		t.Errorf("status is %d, want 400 for a forged subdomain", w.Code)
+	}
+}
+
+func TestMediaCacheSeparatesBlurredAndCleanRenders(t *testing.T) {
+	const path = "f/u/x.png/v1/fit/w_1280,h_1920/x.png"
+	tokens := map[string]string{
+		"clean":   makeMediaToken(t, nil),
+		"blurred": makeMediaToken(t, ">=10"),
+	}
+	for _, memCache := range []bool{false, true} {
+		for _, first := range []string{"clean", "blurred"} {
+			t.Run("memcache="+strconv.FormatBool(memCache)+"/"+first+"-first", func(t *testing.T) {
+				oldCache, oldFetch := CFG.Cache, fetchMedia
+				resetMemCache()
+				t.Cleanup(func() {
+					CFG.Cache, fetchMedia = oldCache, oldFetch
+					resetMemCache()
+				})
+				CFG.Cache.Enabled = true
+				CFG.Cache.MemCache = memCache
+				CFG.Cache.Path = t.TempDir()
+
+				fetches := 0
+				fetchMedia = func(mediaURL string) Downloaded {
+					fetches++
+					body := "clean"
+					if strings.Contains(mediaURL, ",blur_10/") {
+						body = "blurred"
+					}
+					return Downloaded{
+						Status:  http.StatusOK,
+						Headers: http.Header{"Content-Type": {"image/png"}},
+						Body:    []byte(body),
+					}
+				}
+
+				second := "blurred"
+				if first == "blurred" {
+					second = "clean"
+				}
+				for i, want := range []string{first, second, first, second} {
+					token := tokens[want]
+					if i >= 2 {
+						token += "-renewed"
+					}
+					w := httptest.NewRecorder()
+					s := skunkyart{Writer: w}
+					s.downloadAndSendMedia("ed30a86b", path, token)
+					if w.Code != http.StatusOK || w.Body.String() != want {
+						t.Fatalf("request %d: got %d %q, want 200 %q", i+1, w.Code, w.Body.String(), want)
+					}
+				}
+				if fetches != 2 {
+					t.Errorf("got %d CDN fetches, want one per variant", fetches)
+				}
+			})
+		}
 	}
 }
 

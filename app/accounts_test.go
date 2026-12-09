@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/krz-labs/devianter"
@@ -210,6 +211,33 @@ func TestPoolInvalidRequestRetriesOnFreshToken(t *testing.T) {
 	}
 	if len(calls) != 2 || calls[1] != "A" || p.failed[0] {
 		t.Fatalf("calls = %v, failed = %v; want A retried and kept", calls, p.failed)
+	}
+}
+
+func TestPoolInvalidRequestSkipsAccountRefreshedAsGuest(t *testing.T) {
+	var calls []string
+	ok := devianter.Error{}
+	a := &fakeClient{
+		name: "A", calls: &calls, guest: true,
+		err: devianter.Error{Reason: "invalid_request"}, errAfterCSRF: &ok,
+	}
+	b := &fakeClient{name: "B", calls: &calls}
+	p := testPool(&calls, a, b)
+
+	for range 3 {
+		_, daErr := poolCall(p, func(c daClient) (int, devianter.Error) {
+			_, err := c.GetDeviation("1", "u")
+			return 0, err
+		})
+		if daErr.Reason != "" {
+			t.Fatalf("want B to answer successfully, got %v", daErr)
+		}
+	}
+	if want := []string{"A", "B", "B", "B"}; !slices.Equal(calls, want) {
+		t.Errorf("calls = %v, want %v", calls, want)
+	}
+	if !p.failed[0] {
+		t.Error("an account refreshed as guest must be marked dead")
 	}
 }
 
