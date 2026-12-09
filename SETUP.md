@@ -64,9 +64,10 @@ below apply. A file named with `-c` must exist.
   cookies from deviantart.com (all three from the same login; without
   `userinfo` DeviantArt treats the session as a guest), and paste them as one
   string, e.g.
-  `"accounts": [{"cookie": "auth=...; auth_secure=...; userinfo=..."}]`. The
-  cookies expire about a month after login and the instance cannot renew them,
-  so replace them before then. The cookie is a bearer credential — anyone
+  `"accounts": [{"cookie": "auth=...; auth_secure=...; userinfo=..."}]`.
+  DeviantArt can revoke a session before the cookies expire, sometimes within
+  a day of login. If that happens, log in again in your browser and replace
+  the configured cookies. The cookie is a bearer credential — anyone
   holding it can act as the account — so keep the config file readable only
   by the user the instance runs as. Requests cycle through the accounts; one
   that starts failing (banned, expired cookie) is skipped until its session

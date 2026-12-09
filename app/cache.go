@@ -209,7 +209,10 @@ func (s skunkyart) downloadAndSendMedia(subdomain, path, token string) {
 
 	switch {
 	case CFG.Cache.Enabled:
-		key := sha1.Sum([]byte(subdomain + path)) //nolint:gosec // G401: cache-key hash, not a security primitive
+		// The URL path includes the effective transform. Drop the token so
+		// renewed tokens reuse the same render, and skip old path-only entries.
+		renderURL, _, _ := strings.Cut(mediaURL, "?")
+		key := sha1.Sum([]byte("v2:" + renderURL)) //nolint:gosec // G401: cache-key hash, not a security primitive
 		filePath := cacheFilePath(key)
 
 		if CFG.Cache.MemCache {
