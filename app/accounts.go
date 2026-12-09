@@ -63,7 +63,7 @@ func initAccounts() {
 // sessionError reports whether a failed call is the session's fault rather than
 // the content's (a missing deviation): a WAF block, which devianter surfaces as
 // request_failed, or a rejected cookie or CSRF token, which DeviantArt reports
-// as invalid_request. Only the former rotates accounts; a deviation absent for
+// as invalid_request. Only session errors rotate accounts; a deviation absent for
 // one account is absent for all.
 func sessionError(daErr devianter.Error) bool {
 	return daErr.Reason == "request_failed" || daErr.Reason == "invalid_request"
@@ -71,10 +71,10 @@ func sessionError(daErr devianter.Error) bool {
 
 // poolCall runs fn on the next account of p in rotation. A session failure
 // marks that account dead and tries the next unfailed one, except that an
-// invalid_request first gets one retry on a fresh CSRF token; when every account
-// is dead, or none is configured, the guest session answers, so a banned
-// account never takes the instance down. It is a function rather than a
-// method because go.mod targets Go 1.26, which has no generic methods.
+// invalid_request first gets one retry on a fresh CSRF token unless the account
+// has been logged out. When every account is dead, or none is configured, the
+// guest session answers, so a banned account never takes the instance down.
+// It is a function because Go 1.26 has no generic methods.
 func poolCall[T any](p *accountPool, fn func(daClient) (T, devianter.Error)) (T, devianter.Error) {
 	p.mu.Lock()
 	n := len(p.authed)
@@ -95,8 +95,11 @@ func poolCall[T any](p *accountPool, fn func(daClient) (T, devianter.Error)) (T,
 			continue
 		}
 		out, daErr := fn(c)
-		if daErr.Reason == "invalid_request" && c.UpdateCSRF() == nil {
-			out, daErr = fn(c)
+		if daErr.Reason == "invalid_request" {
+			guest, err := refreshAccount(i, c)
+			if err == nil && !guest {
+				out, daErr = fn(c)
+			}
 		}
 		if daErr.Reason == "" || !sessionError(daErr) {
 			return out, daErr
@@ -106,6 +109,18 @@ func poolCall[T any](p *accountPool, fn func(daClient) (T, devianter.Error)) (T,
 		p.mu.Unlock()
 	}
 	return fn(p.guest)
+}
+
+func refreshAccount(i int, c daClient) (bool, error) {
+	if err := c.UpdateCSRF(); err != nil {
+		return false, err
+	}
+	loggedIn, known := c.LoggedIn()
+	guest := known && !loggedIn
+	if guest {
+		println("account " + strconv.Itoa(i+1) + " is not logged in: its cookie is incomplete or expired")
+	}
+	return guest, nil
 }
 
 // refresh re-scrapes the CSRF token of every account and of the guest session,
@@ -121,18 +136,15 @@ func (p *accountPool) refresh() error {
 
 	var firstErr error
 	for i, c := range authed {
-		if err := c.UpdateCSRF(); err != nil {
+		isGuest, err := refreshAccount(i, c)
+		if err != nil {
 			if firstErr == nil {
 				firstErr = err
 			}
 			continue
 		}
-		loggedIn, known := c.LoggedIn()
-		if known && !loggedIn {
-			println("account " + strconv.Itoa(i+1) + " is not logged in: its cookie is incomplete or expired")
-		}
 		p.mu.Lock()
-		p.failed[i] = known && !loggedIn
+		p.failed[i] = isGuest
 		p.mu.Unlock()
 	}
 	if err := guest.UpdateCSRF(); err != nil && firstErr == nil {
